@@ -3,7 +3,7 @@ defn dva dvc add
 defn da dvc add
 
 # Init dvx shell integration (dx* aliases) if available
-command -v dvx &>/dev/null && eval "$(dvx shell-integration)"
+command -v dvx &>/dev/null && eval_cached dvx dvx shell-integration
 
 # Config
 alias dvcg="dvc config"
