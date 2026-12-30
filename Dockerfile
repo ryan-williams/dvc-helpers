@@ -41,7 +41,7 @@ RUN git config diff.parquet.textconv "parquet2json-all -n2"
 RUN git config diff.noprefix true
 RUN git checkout test
 RUN dvc pull -r s3 -R -A
-RUN git checkout main
+RUN git checkout -  # back to the commit being built
 ENV SHELL=/bin/bash
 # RUN git checkout -- .github
 RUN echo ". /src/dvc/.dvc-rc" >> /root/.bashrc
