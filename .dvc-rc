@@ -184,3 +184,117 @@ defn dvrr dvc_remote_root
 
 # Used by dvc-utils (https://pypi.org/project/dvc-utils)
 export DVC_UTILS_CACHE_DIR=.dvc/cache
+
+# Used by `git-diff-dvc.sh` and `git-textconv-dvc.sh`
+dvc_to_md5() {
+    if [ $# -eq 0 ]; then
+        cat | yq -r '.outs[0].md5'
+    else
+        local spec
+        for spec in "$@"; do
+            local md5=
+            local dvc_file="${spec%.dvc}.dvc"
+
+            # Try .dvc file first (legacy format)
+            if [[ "$dvc_file" == *:* ]]; then
+                local ref="${dvc_file%:*}"
+                local path="${dvc_file#*:}"
+                if git show "$ref:$path" &>/dev/null; then
+                    local num_outs="$(git show "$ref:$path" | yq -r '.outs | length')"
+                    if [ "$num_outs" != "1" ]; then
+                        echo "$dvc_file: found $num_outs outs, expected 1" >&2
+                        return 1
+                    fi
+                    md5="$(git show "$ref:$path" | yq -r '.outs[0].md5')"
+                fi
+            elif [ -f "$dvc_file" ]; then
+                local num_outs="$(yq -r '.outs | length' "$dvc_file")"
+                if [ "$num_outs" != "1" ]; then
+                    echo "$dvc_file: found $num_outs outs, expected 1" >&2
+                    return 1
+                fi
+                md5="$(yq -r '.outs[0].md5' "$dvc_file")"
+            fi
+
+            # Fall back to dvc.lock (pipeline format)
+            if [ -z "$md5" ]; then
+                local data_file="${spec%.dvc}"
+                local lock_file="dvc.lock"
+                local git_ref=
+
+                # Handle ref:path format
+                if [[ "$spec" == *:* ]]; then
+                    git_ref="${spec%:*}"
+                    data_file="${spec#*:}"
+                    data_file="${data_file%.dvc}"
+                fi
+
+                # Get dvc.lock content (from git or filesystem)
+                local lock_content=
+                if [ -n "$git_ref" ]; then
+                    if git show "$git_ref:$lock_file" &>/dev/null; then
+                        lock_content="$(git show "$git_ref:$lock_file")"
+                    fi
+                elif [ -f "$lock_file" ]; then
+                    lock_content="$(cat "$lock_file")"
+                fi
+
+                if [ -n "$lock_content" ]; then
+                    # Find stage that outputs this file
+                    local stage="$(echo "$lock_content" | yq -r ".stages | to_entries[] | select(.value.outs[]?.path == \"$data_file\") | .key" | head -1)"
+                    if [ -n "$stage" ]; then
+                        md5="$(echo "$lock_content" | yq -r ".stages[\"$stage\"].outs[] | select(.path == \"$data_file\") | .md5")"
+                    fi
+                fi
+            fi
+
+            if [ -z "$md5" ]; then
+                echo "Error: Could not find MD5 for $spec in .dvc file or dvc.lock" >&2
+                return 1
+            fi
+
+            echo "$md5"
+        done
+    fi
+}
+export -f dvc_to_md5
+
+dvc_cache_dir() {
+    local cache
+    if [ -n "$DVC_COMPUTE_CACHE_DIR" ]; then
+        # This is slow (≈1s); skip by default
+        cache="$(dvc cache dir)"
+    else
+        local git_root="$(git rev-parse --show-toplevel)"
+        cache="$git_root/.dvc/cache"
+    fi
+    if [ "$1" = -r ]; then
+        cache="$(realpath --relative-to=. "$cache")"
+        shift
+    fi
+    echo "$cache"
+}
+export -f dvc_cache_dir
+
+dvc_mdf_cache_path() {
+    if [ "$1" = -c ]; then
+      shift
+      local cache="$1"; shift
+    else
+      local cmd=(dvc_cache_dir)
+      if [ "$1" = -r ]; then cmd+=(-r); shift; fi
+      local cache="$(${cmd[@]})"
+    fi
+    if [ "$1" = -r ]; then
+        cache="$(realpath --relative-to=. "$cache")"
+        shift
+    fi
+    local md5_dir="$cache/files/md5"
+    for md5 in "$@"; do
+        local prefix="${md5:0:2}"
+        local suffix="${md5:2}"
+        local local_cache_path="$md5_dir/$prefix/$suffix"
+        echo "$local_cache_path"
+    done
+}
+export -f dvc_mdf_cache_path

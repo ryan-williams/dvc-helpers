@@ -15,12 +15,13 @@ jobs:
     - uses: actions/checkout@v4
     - uses: actions/setup-python@v5
       with:
-        python-version: 3.11.8
+        python-version: '3.13'
         cache: pip
         cache-dependency-path: .github/workflows/requirements.txt
     - name: 'Fetch `test` branch for README examples'
       run: git fetch origin test:test
     - run: pip install -r .github/workflows/requirements.txt
+    - uses: astral-sh/setup-uv@v5  # parquet-helpers scripts have `uv run` shebangs
     - run: |
         branch="$(git symbolic-ref -q --short HEAD)"
         git checkout test

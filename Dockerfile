@@ -23,6 +23,8 @@ SHELL ["/bin/bash", "-c"]
 ENV PATH=/src/pqt:$PATH
 WORKDIR /src
 
+# parquet-helpers scripts have `uv run` shebangs
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/
 RUN git clone https://github.com/ryan-williams/parquet-helpers pqt
 RUN echo ". /src/pqt/.pqt-rc" >> /root/.bashrc
 
