@@ -853,9 +853,10 @@ The [`dvc-utils`] package provides a [`dvc-diff`] CLI that supports applying arb
 
 - `dvlp` (`dvc_local_cache_path`)
 - `dvz` (`dvc_size`)
-- `dvc-diff` aliases (from [dvc-utils])
+- `dx*` aliases, if [DVX] is installed (e.g. `dvx diff`, a successor to `dvc-diff`)
 
 [DVC]: https://dvc.org/
+[DVX]: https://github.com/runsascoded/dvx
 [`git-diff-dvc.sh`]: ./git-diff-dvc.sh
 [`git-textconv-dvc.sh`]: ./git-textconv-dvc.sh
 [`ci.yml`]: .github/workflows/ci.yml

@@ -258,6 +258,7 @@ dvc_to_md5() {
     fi
 }
 export -f dvc_to_md5
+defn dv5 dvc_to_md5
 
 dvc_cache_dir() {
     local cache
@@ -298,3 +299,24 @@ dvc_mdf_cache_path() {
     done
 }
 export -f dvc_mdf_cache_path
+defn dm5 dvc_mdf_cache_path
+
+dvc_local_cache_path() {
+    local cmd=(dvc_mdf_cache_path)
+    if [ "$1" = -r ]; then
+        cmd+=(-r)
+        shift
+    fi
+    if [ $# -eq 0 ]; then
+        local md5="$(dvc_to_md5)"
+        "${cmd[@]}" "$md5"
+    else
+        for d in "$@"; do
+            local d="${d%.dvc}.dvc"
+            local md5="$(dvc_to_md5 "$d")"
+            "${cmd[@]}" "$md5"
+        done
+    fi
+}
+export -f dvc_local_cache_path
+defn dvlp dvc_local_cache_path -r
